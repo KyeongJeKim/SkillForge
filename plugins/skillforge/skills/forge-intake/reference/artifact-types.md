@@ -2,6 +2,9 @@
 
 Use this when the person wants to understand the options before choosing. Explain in their
 language, in a few lines, with an example from their own work. The Korean analogies below help.
+Name each type with both names the first time, the way the person wrote it first:
+스킬(Skill), MCP, 플러그인(Plugin), 하네스(Harness). They see the English names in Claude's menus,
+settings and docs, so a reply that only says 스킬 leaves them unsure it is the "Skill" they asked about.
 
 ## Skill (스킬)
 
