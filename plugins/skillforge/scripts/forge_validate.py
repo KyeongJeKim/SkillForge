@@ -64,6 +64,20 @@ README_STANDIN_RE = re.compile(
 )
 
 
+# An unknown-value marker glued to an ID or file name, e.g. `FS-POS-[확인 필요]_기능명.md` or
+# `TC-[확인 필요]-001` (2026-11-29/30: 2 of 4 generated spec skills defined their file-name rule this
+# way, copied from the interview spec). A teammate's documents would then be saved and numbered with
+# a literal bracket in the name, and the series never counts up. Markers belong in the body text.
+_MARK = r"\[(?:확인\s*필요|TBD|TODO|미정|NEEDS[ _]CLARIFICATION)[^\]\n]{0,40}\]"
+ID_MARKER_RE = re.compile(
+    rf"[A-Za-z0-9가-힣]+[-_]{_MARK}|{_MARK}[-_][A-Za-z0-9가-힣]"
+    rf"|{_MARK}\.(?:md|docx|xlsx|pptx|hwpx?|html|csv|txt|json)\b",
+    re.I,
+)
+# Folders whose files are the team's own documents or trial output, not rules the skill defines.
+SKILL_CONTENT_SKIP_DIRS = {"examples", "skillforge-trial"}
+
+
 class Report:
     """Collects errors and warnings with the file they refer to."""
 
@@ -235,6 +249,24 @@ def _check_corrections(body: str, skill_dir: Path, skill_md: Path, rep: Report, 
                            "the skill will not remember what the person corrects")
 
 
+def _check_marker_ids(skill_dir: Path, rep: Report) -> None:
+    """IDs and file names the skill defines must not carry a [확인 필요]-style marker."""
+    for f in sorted(skill_dir.rglob("*.md")):
+        rel = f.relative_to(skill_dir)
+        if SKILL_CONTENT_SKIP_DIRS & set(rel.parts[:-1]):
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        found = sorted(set(m.group(0) for m in ID_MARKER_RE.finditer(text)))
+        if found:
+            rep.error(f, f"an ID or file name holds a marker ({', '.join(found[:3])}); documents would be "
+                         "saved and numbered with a literal bracket. Write the rule instead: the next number "
+                         "(next_number.py) for a counter, 'xxx' for a number a person assigns, and keep "
+                         "[확인 필요] in the document body")
+
+
 def _inside_plugin(skill_dir: Path) -> bool:
     """True when the skill sits in <plugin>/skills/<name>/, where ${CLAUDE_PLUGIN_ROOT} is set."""
     parent = skill_dir.resolve().parent
@@ -288,6 +320,7 @@ def check_skill(skill_dir: Path, rep: Report, in_plugin: bool | None = None) -> 
     _check_links(body, skill_dir, skill_md, rep)
     _check_script_refs(body, skill_dir, skill_md, rep, in_plugin)
     _check_corrections(body, skill_dir, skill_md, rep, in_plugin)
+    _check_marker_ids(skill_dir, rep)
     for f in skill_dir.rglob("*"):
         # Files named *.template.* are SkillForge's own blanks and are expected to hold placeholders.
         if f.is_file() and f.suffix in {".md", ".py", ".json", ".txt", ".html"} and f != skill_md \

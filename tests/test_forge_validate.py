@@ -251,6 +251,26 @@ class SkillChecks(TempDir):
         self.assertNotRegex(text, SF)
         self.assertIn("## 규칙", text)
 
+    def test_marker_in_file_name_or_id_fails(self):
+        # 2026-11-30: generated spec skills defined `FS-POS-[확인 필요]_기능명.md` as their file-name rule.
+        for bad in ("Save as `FS-POS-[확인 필요]_기능명.md`.", "ID: TC-[확인 필요]-001",
+                    "파일: [확인 필요]_주간보고.md", "Save as report-[TBD].md"):
+            rep = self.check(GOOD_SKILL + "\n" + bad + "\n")
+            self.assertTrue(any("ID or file name holds a marker" in e for e in rep.errors), bad)
+        write(self.tmp / "prd-writer" / "reference" / "format.md", "문서 번호: PRD-[확인 필요]\n")
+        self.assertFalse(self.check(GOOD_SKILL).ok)
+
+    def test_marker_in_body_text_is_fine(self):
+        ok = ("- 시행일: [확인 필요]\n| 가격 | [확인 필요: 담당자] |\n"
+              "Unknown values stay `[확인 필요]` in the body.\nSave as `FS-POS-{N}_기능명.md` (FS-POS-xxx).\n")
+        rep = self.check(GOOD_SKILL + "\n" + ok)
+        self.assertFalse(any("marker" in e for e in rep.errors), rep.errors)
+
+    def test_marker_ids_in_examples_and_trial_are_not_checked(self):
+        write(self.tmp / "prd-writer" / "examples" / "old.md", "FS-POS-[확인 필요]_초안.md\n")
+        write(self.tmp / "prd-writer" / "skillforge-trial" / "out.md", "TC-[확인 필요]-001\n")
+        self.assertFalse(any("marker" in e for e in self.check(GOOD_SKILL).errors))
+
     def test_unfilled_skill_template_fails(self):
         tpl = (SKILLS / "forge-skill" / "templates" / "SKILL.template.md").read_text(encoding="utf-8")
         self.assertFalse(self.check(tpl.replace("{{SF: skill-name}}", "promo-plan"), "promo-plan").ok)
