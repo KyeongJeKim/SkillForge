@@ -204,6 +204,7 @@ claude plugin validate .
 python3 plugins/skillforge/scripts/forge_validate.py skill  path/to/skill-dir
 python3 plugins/skillforge/scripts/forge_validate.py plugin path/to/plugin-dir
 python3 plugins/skillforge/scripts/forge_validate.py mcp    path/to/server-dir
+python3 plugins/skillforge/scripts/forge_validate.py spec   path/to/forge-spec.md
 
 # 채점 장치 (claude CLI 필요, 사용량 발생; 비용은 docs/IMPROVEMENT_LOG.md 기준선 참고)
 python3 tests/e2e/run.py --mode sweep              # 저렴하게 넓게: 전체 시나리오 + 시작 문구

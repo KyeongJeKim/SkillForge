@@ -6,6 +6,7 @@ Usage:
     python3 forge_validate.py plugin <plugin-dir>
     python3 forge_validate.py marketplace <repo-dir>
     python3 forge_validate.py mcp <server-dir-or-file>
+    python3 forge_validate.py spec <forge-spec.md or its folder>
 
 Exit code 0 when there are no errors (warnings are allowed), 1 otherwise.
 Standard library only (PyYAML is used when installed), Python 3.9+.
@@ -770,11 +771,94 @@ def _load_json(path: Path, rep: Report):
         return None
 
 
+# The blanks of forge-intake's spec template (forge-intake/SKILL.md, step 4). One left in the spec means
+# the interview never settled it, and the generator would build around a stand-in.
+SPEC_TEMPLATE_BLANKS = (
+    "<name>", "<kebab-case-name>", "<one sentence", "<who, how technical", "<what people will say>",
+    "<what, in what form", "<form, file type", "<... or 없음>", "<path to style guide",
+    "<what a great result", "<case>", "<what to do>", "<...>", "<each (기본값)",
+)
+SPEC_TYPES = ("skill", "mcp", "plugin", "harness", "스킬", "플러그인", "하네스")
+SPEC_SECTIONS = {
+    "품질 기준 / Quality bar": ("품질 기준", "quality bar"),
+    "예외 처리 / Edge cases": ("예외 처리", "edge cases"),
+    "금지·승인 / Never do": ("금지", "never do"),
+}
+def _spec_field(text: str, *keys: str) -> str | None:
+    """Value of a spec field written as a list line (`- 유형 (Type): skill`) or a table row
+    (`| 유형 | skill |`), found by its Korean or English label."""
+    for key in keys:  # the template's English label first, so "파일 이름: ..." can't stand in for 이름
+        value = _spec_field_one(text, key)
+        if value is not None:
+            return value
+    return None
+
+
+def _spec_field_one(text: str, key: str) -> str | None:
+    label = re.escape(key)
+    for pat in (rf"^\s*[-*]?\s*(?:\*\*)?[^:|\n]*(?:{label})[^:|\n]*?(?:\*\*)?\s*:\s*(.*)$",
+                rf"^\s*\|\s*(?:\*\*)?[^|\n]*(?:{label})[^|\n]*\|\s*([^|\n]*?)\s*\|"):
+        m = re.search(pat, text, re.I | re.M)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def check_spec(target: Path, rep: Report) -> None:
+    """Check a forge-spec.md written by forge-intake before a generator builds from it.
+
+    2026-12-01: the marker in a generated skill's file-name rule (`FS-POS-[확인 필요]_기능명.md`,
+    `TC-[확인 필요]-001`) was first written in the interview spec and copied from there. Catching it
+    in the spec fixes it where the person reads it, for every type (skill, mcp, plugin, harness).
+    """
+    spec = target / "forge-spec.md" if target.is_dir() else target
+    if not spec.is_file():
+        rep.error(target, "no forge-spec.md found")
+        return
+    try:
+        text = spec.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        rep.error(spec, "is not UTF-8 text")
+        return
+    found = sorted(set(m.group(0) for m in ID_MARKER_RE.finditer(text)))
+    if found:
+        rep.error(spec, f"an ID or file name holds a marker ({', '.join(found[:3])}); the built tool would "
+                        "save and number documents with a literal bracket. Write the rule instead: the next "
+                        "number for a counter, 'xxx' for a number a person assigns; keep [확인 필요] for "
+                        "values, under 가정과 열린 질문")
+    blanks = [b for b in SPEC_TEMPLATE_BLANKS if b in text]
+    if blanks:
+        rep.error(spec, f"template blanks are still in the spec ({', '.join(blanks[:3])}); fill them from "
+                        "the interview, or write 없음 / [확인 필요: ...] where nothing was decided")
+    if re.search(r"\bD\s*/\s*N/?A\b", text):
+        rep.error(spec, "holds the interview board (D / N/A scores); the spec keeps only what was decided")
+    if SECRET_RE.search(text):
+        rep.error(spec, "looks like it holds a secret (key, token or password); write only the "
+                        "environment variable name")
+    kind = _spec_field(text, "Type", "유형")
+    if kind is None:
+        rep.error(spec, "has no '유형 (Type)' line; the generator needs skill, mcp, plugin or harness")
+    elif re.search(r"skill\s*\|\s*mcp", kind, re.I) or not any(t in kind.lower() for t in SPEC_TYPES):
+        rep.error(spec, f"type '{kind}' must name the chosen type: skill, mcp, plugin or harness")
+    name = _spec_field(text, "Name", "이름")
+    if name is None:
+        rep.error(spec, "has no '이름 (Name)' line")
+    else:
+        name = name.strip("`*\"' ").split()[0] if name.strip("`*\"' ") else ""
+        if not NAME_RE.match(name):
+            rep.error(spec, f"name '{name}' must be kebab-case English (lowercase letters, digits, hyphens)")
+    low = text.lower()
+    for label, keys in SPEC_SECTIONS.items():
+        if not any(re.search(rf"^#+\s.*{re.escape(k)}", low, re.M) for k in keys):
+            rep.warn(spec, f"has no '{label}' section; the generator carries it into the artifact")
+
+
 CHECKS = {
     "skill": check_skill,
     "plugin": check_plugin,
     "marketplace": check_marketplace,
     "mcp": check_mcp_server,
+    "spec": check_spec,
 }
 
 

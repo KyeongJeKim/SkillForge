@@ -276,6 +276,82 @@ class SkillChecks(TempDir):
         self.assertFalse(self.check(tpl.replace("{{SF: skill-name}}", "promo-plan"), "promo-plan").ok)
 
 
+GOOD_SPEC = """# Forge spec: pos-spec-writer
+
+- 유형 (Type): 스킬 (Skill)
+- 이름 (Name): `pos-spec-writer`
+- 목적과 완료 기준 (Purpose and done): 새 기능명세서 초안을 팀 양식으로 씁니다.
+- 결과물 (Outputs): `FS-POS-NNN.md` (예시의 다음 번호), specs/ 폴더
+- 연결 시스템 (Systems): 없음
+
+## 품질 기준 (Quality bar)
+- 7개 섹션을 같은 이름과 순서로
+
+## 예외 처리 (Edge cases)
+- 적립률이 없으면 → [확인 필요: 적립률]
+
+## 금지·승인 (Never do / needs approval)
+- 고객 개인정보를 넣지 않음
+
+## 가정과 열린 질문 (Assumptions and open questions)
+- 승인자: 김PM (기본값, 예시 3개 모두 같음)
+"""
+
+
+class SpecChecks(TempDir):
+    """forge-intake's forge-spec.md, checked before a generator builds from it (2026-12-02)."""
+
+    def check(self, text: str) -> "fv.Report":
+        write(self.tmp / "forge-spec.md", text)
+        return run("spec", self.tmp)
+
+    def test_good_spec(self):
+        rep = self.check(GOOD_SPEC)
+        self.assertEqual((rep.errors, rep.warnings), ([], []))
+
+    def test_table_form_is_read(self):
+        text = ("# Forge spec: promo-plan\n\n| 항목 | 내용 |\n| --- | --- |\n| 유형 | **skill** |\n"
+                "| 이름 | promo-plan |\n\n## 품질 기준\n- a\n## 예외 처리\n- b\n## 금지·승인\n- c\n")
+        self.assertEqual(self.check(text).errors, [])
+
+    def test_marker_in_id_or_file_name_fails(self):
+        # 2026-11-29/30: specs said `FS-POS-[확인 필요]_기능명.md` and `TC-[확인 필요]-001`; skills copied them.
+        for bad in ("FS-POS-[확인 필요]_기능명.md", "TC-[확인 필요]-001", "weekly-report-W[확인 필요].md"):
+            rep = self.check(GOOD_SPEC.replace("FS-POS-NNN.md", bad))
+            self.assertTrue(any("ID or file name holds a marker" in e for e in rep.errors), bad)
+
+    def test_marker_for_a_value_is_fine(self):
+        self.assertTrue(self.check(GOOD_SPEC + "- 시행일: [확인 필요]\n| 적립률 | [확인 필요: 운영팀] |\n").ok)
+
+    def test_unfilled_intake_template_fails(self):
+        md = (SKILLS / "forge-intake" / "SKILL.md").read_text(encoding="utf-8")
+        tpl = md.split("```markdown\n# Forge spec:", 1)[1].split("\n```", 1)[0]
+        rep = self.check("# Forge spec:" + tpl)
+        self.assertTrue(any("template blanks" in e for e in rep.errors), rep.errors)
+        self.assertTrue(any("type 'skill | mcp" in e for e in rep.errors), rep.errors)
+        self.assertTrue(any("kebab-case" in e for e in rep.errors), rep.errors)
+
+    def test_type_and_name_are_required(self):
+        self.assertFalse(self.check(GOOD_SPEC.replace("- 유형 (Type): 스킬 (Skill)\n", "")).ok)
+        self.assertFalse(self.check(GOOD_SPEC.replace("`pos-spec-writer`", "기능명세서 작성기")).ok)
+        self.assertTrue(self.check(GOOD_SPEC.replace("스킬 (Skill)", "MCP + Skill")).ok)
+
+    def test_board_and_secret_fail(self):
+        self.assertFalse(self.check(GOOD_SPEC + "| 목표 | D / N/A | 2 |\n").ok)
+        self.assertFalse(self.check(GOOD_SPEC + 'api_key = "sk-abcdefghijklmnop"\n').ok)
+
+    def test_missing_sections_warn(self):
+        rep = self.check(GOOD_SPEC.split("## 품질 기준")[0])
+        self.assertTrue(rep.ok)
+        self.assertEqual(len(rep.warnings), 3)
+
+    def test_cli_on_folder_without_spec_fails(self):
+        out = subprocess.run([sys.executable, str(SCRIPTS / "forge_validate.py"), "spec", str(self.tmp)],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("no forge-spec.md", out.stdout)
+
+
 class PluginChecks(TempDir):
     def setUp(self):
         super().setUp()

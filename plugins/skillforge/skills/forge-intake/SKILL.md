@@ -139,7 +139,8 @@ Write `forge-spec.md` in the current folder (or where the person asks), in the p
 
 The spec holds only what was decided, in the person's words. The board, its scores and dimension
 names stay in your head: no score table, no appendix, no "D / N/A / 0~2" anywhere in the spec or
-in what you say.
+in what you say. After writing it, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/forge_validate.py" spec forge-spec.md` and fix every error it lists.
 
 When they confirm the playback, or already said to go ahead with defaults, start the generator
 with the Skill tool: `skillforge:forge-skill`, `skillforge:forge-mcp`, `skillforge:forge-plugin`
