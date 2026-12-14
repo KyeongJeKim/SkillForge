@@ -19,6 +19,18 @@ SkillForge의 재귀적 자기개선(RSI) 기록입니다. 규칙은 [PLAN.md 12
 - 커밋: <링크>
 ```
 
+## 2026-12-14 (매일 루틴 29회차, 월요일): 사흘째 시나리오를 돌릴 수 없어 측정하지 못함, 결정적 검사만 확인
+
+- 상황: 시작하자마자 `claude -p "say ok"` 로 확인했지만, 시험용 `claude` CLI(2.1.346)가 12월 12·13일처럼 로그인되어 있지 않았습니다(`Authentication error · Claude Code isn't signed in inside this container`). 플랫폼이 막은 것이라 우회하지 않았습니다. 보류 패치의 고정·개발 시험과 어제 놓친 주간 전체 측정을 모두 하지 못했습니다. 비용 $0.
+- 시작 상태: `main` `5d34b25` (v0.3.17). 단위 테스트 164개 통과(2개 건너뜀), `forge_validate.py` marketplace·plugin 통과, `claude plugin validate plugins/skillforge` 통과, 고정 시험지 `SHA256SUMS` 7개 모두 OK.
+- 보류 패치(`skillforge-routine/pending-2026-12-12-author-status-unit.patch`): `5d34b25` 위에 그대로 적용됨. 적용 후 단위 테스트 170개 통과(2개 건너뜀), 검증기 통과. 확인 뒤 되돌렸습니다.
+- 채택: 아니오 (고정 시험지 측정 불가). `main` 에는 이 기록만 올립니다.
+- 배운 점: 사흘 연속 같은 인증 오류입니다. 측정이 다시 될 때까지 매일 루틴은 채택 규칙상 아무것도 채택할 수 없습니다.
+- 다음에 시도할 것: 12월 12일 목록 그대로. 측정이 되는 첫날 1) 보류 패치 vs 기준판 고정 3회(닿는 h-ecom-promo-lazy, h-pos-design / 닿지 않는 나머지 셋 따로), 2) 주간 전체 측정, 3) h-pos-design 덮어쓰기, 4) 이월 항목.
+- 연속 미채택: 1회 그대로 (측정할 수 없는 날은 세지 않음).
+- 비용: 시나리오 $0. 약 5분.
+- 커밋: 이 기록만 (`main`).
+
 ## 2026-12-13 (매일 루틴 28회차, 일요일 주간 전체 측정일): 이틀째 시나리오를 돌릴 수 없어 측정하지 못함, 보류 패치는 결정적 검사만 다시 확인
 
 - 상황: 시작하자마자 `claude -p "say ok"` 로 확인했지만, 시험용 `claude` CLI(2.1.346)가 어제처럼 로그인되어 있지 않았습니다(`Authentication error · Claude Code isn't signed in inside this container`). 플랫폼이 막은 것이라 우회하지 않았습니다. 그래서 일요일 전체 측정(개발 29 + 고정 5)과 보류 패치의 고정 3회 시험을 모두 하지 못했습니다. 비용 $0.
